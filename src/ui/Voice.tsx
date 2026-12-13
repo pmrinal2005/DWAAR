@@ -19,7 +19,7 @@ export default function Voice({
   onText,
   type,
 }: {
-  onText: (text: string, lang: Lang, source: Source, confidence?: number) => void
+  onText: (text: string, lang: Lang, source: Source, confidence?: number, review_token?: string) => void
   type: () => void
 }) {
   const q = useRepo('speech'),
@@ -133,7 +133,8 @@ export default function Voice({
           await new Promise((done) => setTimeout(done, 120))
           stageTo('Transcribing')
           const res = await api.transcribe(new Blob(parts, { type: mimeType }), q.source)
-          if (alive.current) onText(res.text, res.lang, q.source, res.confidence)
+          if (alive.current)
+            onText(res.text, res.lang, q.source, res.confidence ?? undefined, res.review_token)
         } catch (e) {
           show(errorText(e))
           stageTo('Idle')
@@ -146,7 +147,7 @@ export default function Voice({
       timer.current = window.setInterval(() => {
         const s = (Date.now() - time) / 1000
         tick(Math.min(s, seconds))
-        if (s >= seconds) stop()
+        if (s >= seconds - 0.3) stop()
       }, 80)
     } catch (e) {
       cleanup()

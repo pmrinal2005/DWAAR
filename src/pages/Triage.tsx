@@ -239,21 +239,29 @@ function BatchResults({ batch, source }: { batch: TriageBatch; source: Source })
         rows={batch.rows}
         source={source}
         selected={selected}
-        toggle={(id) => choose((v) => (v.includes(id) ? v.filter((k) => k !== id) : [...v, id]))}
+        toggle={
+          source === 'Live'
+            ? undefined
+            : (id) => choose((v) => (v.includes(id) ? v.filter((k) => k !== id) : [...v, id]))
+        }
       />
-      <div className="wrap-row">
-        <button
-          className="text-link text-sm"
-          onClick={() => choose(selected.length ? [] : batch.rows.map((r) => r.id))}
-        >
-          {selected.length ? 'Clear selection' : 'Select all'}
-        </button>
-        <button disabled={busy || !selected.length} className="btn primary ml-auto" onClick={submit}>
-          {busy ? <Spinner /> : <Inbox />}
-          {t('Send to private review (')}
-          {selected.length})
-        </button>
-      </div>
+      {source === 'Live' ? (
+        <small>Saved to this private session. Estimate: 2 minutes per row needing review.</small>
+      ) : (
+        <div className="wrap-row">
+          <button
+            className="text-link text-sm"
+            onClick={() => choose(selected.length ? [] : batch.rows.map((r) => r.id))}
+          >
+            {selected.length ? 'Clear selection' : 'Select all'}
+          </button>
+          <button disabled={busy || !selected.length} className="btn primary ml-auto" onClick={submit}>
+            {busy ? <Spinner /> : <Inbox />}
+            {t('Send to private review (')}
+            {selected.length})
+          </button>
+        </div>
+      )}
       {error && <ErrorState error={error} retry={submit} />}
     </Panel>
   )

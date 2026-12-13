@@ -21,6 +21,13 @@ assert.equal(first.reason_code, 'BOUNDED_AREA_ONLY')
 assert.ok(!bounded.digipin)
 assert.throws(() => validate(cardSchema, { ...bounded, digipin: exact.digipin }), /Contract mismatch/)
 assert.throws(() => validate(cardSchema, { ...fuzzy, route: first.route }), /Contract mismatch/)
+for (const length of [1, 2, 3]) validate(cardSchema, { ...bounded, steps: bounded.steps.slice(0, length) })
+assert.throws(() => validate(cardSchema, { ...bounded, steps: [] }), /Contract mismatch/)
+assert.throws(
+  () => validate(cardSchema, { ...bounded, steps: [...bounded.steps, bounded.steps[0]] }),
+  /Contract mismatch/,
+)
+assert.throws(() => validate(resultSchema, { ...first, center: null, geometry: null }), /Contract mismatch/)
 assert.throws(
   () => validate(resultSchema, { ...exact, entrance: { status: 'reported', description: 'Unverified' } }),
   /Contract mismatch/,
@@ -34,6 +41,13 @@ assert.equal(simulateResolve('Near SBI', 'en', 42).status, 'NEEDS_CLARIFICATION'
 assert.equal(simulateResolve('', 'hi', 42).reason_code, 'UNUSABLE_SPEECH')
 assert.equal(render('CONTRADICTORY_CONSTRAINTS').shapes.filter((s) => ringKeys.includes(s.key)).length, 0)
 assert.equal(render('GATEWAY_OUTAGE').pins.length, 0)
+for (const r of f.resolve.slice(0, 13)) {
+  if (r.status === 'UNRESOLVABLE' || r.status === 'TEMPORARILY_UNAVAILABLE') {
+    const view = makeScene({ result: r, mode: 'work' }, zone, new Set(), false)
+    assert.equal(view.pins.length + view.shapes.length, 0)
+    assert.equal(r.center, null)
+  }
+}
 assert.ok(render('AMBIGUOUS_FRAME').pins.some((p) => p.type === 'branch' && p.text === 'B'))
 assert.ok(
   scenes.some(

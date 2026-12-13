@@ -1,0 +1,5 @@
+{
+  "apiUrl": "/v1",
+  "healthUrl": "/v1/health",
+  "sources": {}
+}

@@ -1,0 +1,7 @@
+# Rourkela OSM Extract
+
+`rourkela.json.gz` contains real public OpenStreetMap data derived from [Geofabrik Eastern Zone](https://download.geofabrik.de/asia/india/eastern-zone/), release `eastern-zone-261212.osm.pbf`. Data copyright OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [OpenStreetMap copyright and attribution](https://www.openstreetmap.org/copyright). This filtered extract is distributed under the same ODbL terms. It is not an official Overpass response.
+
+The offline crop used `osmium extract --strategy=complete_ways -b 84.78,22.2,84.90,22.28` followed by `python -m scripts.ingest_rourkela_osm --pbf PATH --export data/rourkela.json.gz`. Only named public POIs, highways, water ways and barriers with relevant tags and geometry are included. Complete ways may have vertices outside the extent; the importer limits roads and POIs to the declared zone. No manual pins or healed landmarks are part of this file. It is used only for CLI ingestion, never as a client fallback.
+
+The resulting normalized import checksum is `b14bd7a9f1b037d5c631575b9f34ccdee29a0e27d3321fe2762c086643f4fa10`. OSM changes over time. A newer live Overpass import and the weekly OpenFreeMap tiles may reflect different edits. Repeat the map and benchmark checks against the intended release snapshot.

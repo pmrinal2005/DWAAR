@@ -73,7 +73,13 @@ export function IconButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon?: LucideIcon; size?: number }) {
   return (
-    <button type="button" className={'icon-btn ' + className} title={t(label)} aria-label={t(label)} {...props}>
+    <button
+      type="button"
+      className={'icon-btn ' + className}
+      title={t(label)}
+      aria-label={t(label)}
+      {...props}
+    >
       {Icon && <Icon size={size} />}
       {children}
     </button>
@@ -116,12 +122,25 @@ export function Tip({ text, children, className = '' }: { text: string; classNam
   )
 }
 export function Provenance({ source, updated }: { source: Source; updated?: number }) {
-  const Icon = source === 'Recorded Replay' ? Film : source === 'Unavailable' ? CloudOff : FlaskConical
+  const Icon =
+    source === 'Saved copy'
+      ? CircleCheck
+      : source === 'Recorded Replay'
+        ? Film
+        : source === 'Unavailable'
+          ? CloudOff
+          : FlaskConical
   return (
     <span
       className={
         'provenance ' +
-        { 'Demo data': 'demo', 'Recorded Replay': 'replay', Live: 'live', Unavailable: 'down' }[source]
+        {
+          'Demo data': 'demo',
+          'Recorded Replay': 'replay',
+          'Saved copy': 'live',
+          Live: 'live',
+          Unavailable: 'down',
+        }[source]
       }
       title={
         source === 'Live'
@@ -159,7 +178,9 @@ export function ReasonChip({ reason }: { reason: Reason }) {
   )
 }
 export function ReceiptBadge({ state }: { state: Receipt['state'] }) {
-  const Icon = { verified: ShieldCheck, invalid: ShieldAlert, unsigned: Shield, unavailable: ShieldOff }[state]
+  const Icon = { verified: ShieldCheck, invalid: ShieldAlert, unsigned: Shield, unavailable: ShieldOff }[
+    state
+  ]
   return (
     <Tip text={receiptInfo}>
       <span className={'chip ' + state}>

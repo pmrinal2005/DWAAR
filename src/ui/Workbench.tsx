@@ -34,10 +34,10 @@ export function Workbench({
     drag = useRef(false)
   const sheet = mobile && !overlay
   useEffect(() => {
-    set(detail ? 'full' : 'half')
+    set(detail && !className.includes('speak-work') ? 'full' : 'half')
     collapse(false)
     body.current?.scrollTo(0, 0)
-  }, [selection, detail])
+  }, [selection, detail, className])
   function slide(direction: number) {
     const values: Snap[] = ['peek', 'half', 'full']
     set(values[Math.max(0, Math.min(2, values.indexOf(snap) + direction))])

@@ -165,6 +165,14 @@ function LiveMap({ items, repo }: { items: Result[]; repo: Query<Result[]> }) {
             </Link>
           </MapView>
         </div>
+      ) : repo.source === 'Live' ? (
+        <div data-repo="observations" className="resolution-map">
+          <MapView mode="overview">
+            <Link className="open-speak" href="/speak">
+              {t('New resolve')} <ArrowUpRight size={16} />
+            </Link>
+          </MapView>
+        </div>
       ) : (
         <Empty title={t('No resolutions yet')}>
           <Link className="btn primary" href="/speak">

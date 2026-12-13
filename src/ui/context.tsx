@@ -11,7 +11,6 @@ export type Modal =
   | 'anchors'
   | 'account'
   | 'logout'
-  | 'signIn'
   | 'alerts'
   | 'zone'
 export type DraftStart = { gap?: Gap; name?: string; anchor?: Anchor; point?: Position; source?: Source }
@@ -34,7 +33,6 @@ export type ShellState = {
   selectZone: (z: string) => void
   user?: Identity
   signOut: () => void
-  signIn: () => void
   switchRole: (role: Identity['role']) => void
   mobile: boolean
   online: boolean

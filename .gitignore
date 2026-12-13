@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.env*
+!.env.example
+.vercel/
+*.osm.pbf
+*.log
+backend/private/
+backend/eval/train_sft.jsonl
+test-results/

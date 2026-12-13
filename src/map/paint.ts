@@ -11,7 +11,7 @@ function hatch(map: GLMap) {
   map.addImage('pm-hatch', { width: 12, height: 12, data })
 }
 
-export function paintScene(map: GLMap, shapes: Shape[], animate: boolean) {
+export function paintScene(map: GLMap, shapes: Shape[], animate: boolean, exact = false) {
   if ('renderVectors' in map) {
     ;(map.renderVectors as (shapes: Shape[]) => void)(shapes)
     return
@@ -31,7 +31,8 @@ export function paintScene(map: GLMap, shapes: Shape[], animate: boolean) {
       ? { type: 'LineString', coordinates: animateRoute ? s.path.slice(0, 2) : s.path }
       : s.path
     const fade = motion && s.delay != null && s.fill != null
-    const ring = fade && ['boundary', 'core', 'broader'].includes(s.key) && geometry.type === 'Polygon'
+    const ring =
+      !exact && fade && ['boundary', 'core', 'broader'].includes(s.key) && geometry.type === 'Polygon'
     map.addSource(id, { type: 'geojson', data: { type: 'Feature', properties: {}, geometry }, tolerance: 0 })
     sources.push(id)
     if (s.fill != null) {

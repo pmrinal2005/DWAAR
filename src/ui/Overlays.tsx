@@ -2,17 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   ArrowUpRight,
-  Check,
   ChevronRight,
   CornerDownLeft,
   FlaskConical,
   GitPullRequest,
   Info,
-  KeyRound,
   Landmark,
   Link2,
   LockKeyhole,
-  LogIn,
   MapPinned,
   Mic,
   Moon,
@@ -27,7 +24,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
-  config,
   checkSources,
   overrides,
   refresh,
@@ -420,7 +416,7 @@ export function Overlays({ draft }: { draft: ReactNode }) {
           </details>
           <button className="menu-row" onClick={() => open('account')}>
             <UserRound />
-            {t('Account')}
+            {t('Session')}
             <ChevronRight className="ml-auto" />
           </button>
           <button className="menu-row" onClick={() => open('help')}>
@@ -436,7 +432,7 @@ export function Overlays({ draft }: { draft: ReactNode }) {
     )
   if (modal === 'account')
     return (
-      <ModalView title={t('Account')} onClose={close}>
+      <ModalView title={t('Session')} onClose={close}>
         <AccountList />
       </ModalView>
     )
@@ -451,10 +447,7 @@ export function Overlays({ draft }: { draft: ReactNode }) {
                 <strong>{user.name}</strong>
               </>
             ) : (
-              <>
-                <LogIn />
-                {t('Sign in')}
-              </>
+              <>{t('Session unavailable')}</>
             )}
           </button>
           <div className="row">
@@ -500,10 +493,10 @@ export function Overlays({ draft }: { draft: ReactNode }) {
     )
   if (modal === 'logout')
     return (
-      <ModalView title={t('Log out')} onClose={close}>
+      <ModalView title={t('Reset session')} onClose={close}>
         <div className="stack">
           <p>
-            {t('Log out of PataMesh')}
+            {t('Start a new private session and clear saved cards')}
             {user ? ' as ' + user.name : ''}?
           </p>
           <div className="row justify-end">
@@ -511,29 +504,9 @@ export function Overlays({ draft }: { draft: ReactNode }) {
               {t('Cancel')}
             </button>
             <button className="btn danger" onClick={a.signOut}>
-              {t('Log out')}
+              {t('Reset session')}
             </button>
           </div>
-        </div>
-      </ModalView>
-    )
-  if (modal === 'signIn')
-    return (
-      <ModalView title={t('Sign in to PataMesh')} onClose={close}>
-        <div className="stack">
-          <Banner icon={KeyRound}>{t('First-party sign-in is required for approval.')}</Banner>
-          {a.demo ? (
-            <button className="btn primary" onClick={a.signIn}>
-              <Check />
-              {t('Sign in (demo)')}
-            </button>
-          ) : config.signInUrl ? (
-            <button className="btn primary" onClick={a.signIn}>
-              {t('Continue to sign in')}
-            </button>
-          ) : (
-            <span>{t('Sign-in is not configured.')}</span>
-          )}
         </div>
       </ModalView>
     )

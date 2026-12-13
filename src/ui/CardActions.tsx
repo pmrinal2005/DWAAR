@@ -131,7 +131,9 @@ export function ShareSheet({
     [qr, setQR] = useState(false)
   const selected = tier === 'Exact' ? card : fuzzy
   const [copied, setCopied] = useState('')
-  const url = selected ? location.origin + '/c/' + selected.id : ''
+  const url = selected
+    ? location.origin + '/c/' + selected.id + (selected.cap ? '?cap=' + encodeURIComponent(selected.cap) : '')
+    : ''
   const content = offlineQR ? minimalCard(card) : url
   const safe = selected && (selected.tier === 'Exact' || !auditFuzzy(selected).some(([, bad]) => bad))
   async function share() {
@@ -257,6 +259,12 @@ export function SaveButton({
       set(false)
     }
   }
+  if (import.meta.env.DEV)
+    return (
+      <Banner>
+        Offline saving requires the production build. Use the HTTPS site or local production preview.
+      </Banner>
+    )
   return (
     <Panel
       id="save"
@@ -283,7 +291,7 @@ export function SaveButton({
         <>
           <button
             className="btn primary w-full"
-            disabled={busy || !online || disabled}
+            disabled={busy || !online || disabled || card.tier === 'Fuzzy'}
             onClick={() => void save()}
           >
             {busy ? (
@@ -301,7 +309,11 @@ export function SaveButton({
             )}
           </button>
           <small className="block mt-2">
-            {disabled ? 'Finish generating audio before saving.' : !busy && t('Not saved')}
+            {card.tier === 'Fuzzy'
+              ? 'Offline storage is available for Exact cards only.'
+              : disabled
+                ? 'Finish generating audio before saving.'
+                : !busy && t('Not saved')}
           </small>
         </>
       )}
@@ -383,7 +395,8 @@ export function AudioStepPlayer({
         () => null,
         source,
       )
-      onAudio(card.steps.map((s, i) => ({ ...s, audio: audio[i] })) as Exact['steps'])
+      if (audio.length !== card.steps.length) throw Error('Incomplete audio descriptors')
+      onAudio(card.steps.map((s, i) => ({ ...s, audio: audio[i] })))
     } catch (e) {
       fail(errorText(e))
     } finally {
@@ -394,14 +407,14 @@ export function AudioStepPlayer({
     stop()
     activate(i)
     fail('')
-    update(i / 3)
+    update(i / card.steps.length)
     set(true)
     const id = token.current,
       step = card.steps[i]
     const next = () => {
       if (id !== token.current) return
-      update((i + 1) / 3)
-      if (all && i < 2) play(i + 1, true)
+      update((i + 1) / card.steps.length)
+      if (all && i + 1 < card.steps.length) play(i + 1, true)
       else stop()
     }
     const failed = () => {
@@ -414,7 +427,8 @@ export function AudioStepPlayer({
       player.current = el
       el.playbackRate = speed
       el.ontimeupdate = () => {
-        if (id === token.current && el.duration) update((i + el.currentTime / el.duration) / 3)
+        if (id === token.current && el.duration)
+          update((i + el.currentTime / el.duration) / card.steps.length)
       }
       el.onended = next
       el.onerror = failed
@@ -425,14 +439,14 @@ export function AudioStepPlayer({
       voice.rate = speed
       voice.onend = next
       voice.onerror = failed
-      voice.onboundary = (e) => update((i + e.charIndex / step.text.length) / 3)
+      voice.onboundary = (e) => update((i + e.charIndex / step.text.length) / card.steps.length)
       window.speechSynthesis.speak(voice)
       running.current = window.setTimeout(failed, 30000)
     } else failed()
   }
   return (
     <Panel id="route" title={t('Route brief')} className="glass route-brief" source={source}>
-      <div className="route-nodes">
+      <div className="route-nodes" data-count={card.steps.length}>
         {card.steps.map((s, i) => {
           const Icon = [Landmark, Navigation, MapPin][i]
           return (
@@ -480,7 +494,9 @@ export function AudioStepPlayer({
             {t(playing ? 'Stop' : 'Play all')}
           </button>
           <small aria-live="polite">
-            {t(busy ? 'Generating' : error ? 'Error' : ready ? (cached ? 'Cached' : 'Ready') : 'Not generated')}
+            {t(
+              busy ? 'Generating' : error ? 'Error' : ready ? (cached ? 'Cached' : 'Ready') : 'Not generated',
+            )}
           </small>
           <button
             className="btn small outline"
@@ -503,7 +519,15 @@ export function AudioStepPlayer({
     </Panel>
   )
 }
-export function Correction({ card, source, report = false }: { card: Card; source: Source; report?: boolean }) {
+export function Correction({
+  card,
+  source,
+  report = false,
+}: {
+  card: Card
+  source: Source
+  report?: boolean
+}) {
   const { online } = useApp(),
     [active, setActive] = useState(''),
     [text, set] = useState(''),
@@ -515,7 +539,7 @@ export function Correction({ card, source, report = false }: { card: Card; sourc
     try {
       await send(
         'cards',
-        `cards/${card.id}/recipient-feedback`,
+        `cards/${card.id}/recipient-feedback` + (card.cap ? '?cap=' + encodeURIComponent(card.cap) : ''),
         { choice, correction: text, report },
         responseSchemas.ack,
         () => ({ ok: true }),
@@ -534,7 +558,8 @@ export function Correction({ card, source, report = false }: { card: Card; sourc
         {t('Thank you')}. {t('Your correction stays private.')}
       </Banner>
     )
-  if (!card.recipient && !report) return null
+  const recipient = card.tier === 'Exact' ? card.recipient : undefined
+  if (!recipient && !report) return null
   return (
     <Panel
       title={report ? 'Report an issue' : 'Which describes your place best?'}
@@ -550,7 +575,7 @@ export function Correction({ card, source, report = false }: { card: Card; sourc
       >
         {!report && (
           <div className="correction-options">
-            {card.recipient?.map((x, i) => {
+            {recipient?.map((x, i) => {
               const Icon = i ? DoorOpen : Landmark,
                 option = i ? 'B' : 'A'
               return (

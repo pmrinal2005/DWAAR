@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "X-Frame-Options", "value": "DENY" }
+    ] },
+    { "source": "/patamesh.json", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] },
+    { "source": "/v1/:path*", "headers": [
+      { "key": "Cache-Control", "value": "private, no-store" },
+      { "key": "x-vercel-enable-rewrite-caching", "value": "0" }
+    ] }
+  ],
+  "rewrites": [
+    { "source": "/v1/:path*", "destination": "https://patamesh-rourkela.onrender.com/v1/:path*" },
+    { "source": "/speak", "destination": "/index.html" },
+    { "source": "/hub/:path*", "destination": "/index.html" },
+    { "source": "/c/:path*", "destination": "/index.html" },
+    { "source": "/trust", "destination": "/index.html" }
+  ]
+}

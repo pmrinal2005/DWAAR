@@ -2,17 +2,8 @@ import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { config } from '../data/client'
 import type { Zone } from '../data/contracts'
 
-const localBounds: Record<number, number[]> = {
-  11: [1505, 893, 1508, 895],
-  12: [3011, 1787, 3015, 1789],
-  13: [6024, 3575, 6028, 3578],
-  14: [12049, 7151, 12056, 7155],
-}
 export function tileUrl(z: number, x: number, y: number) {
-  const range = localBounds[z]
-  return range && x >= range[0] && x <= range[2] && y >= range[1] && y <= range[3]
-    ? `${location.origin}/region/${z}-${x}-${y}.pbf`
-    : `https://tiles.openfreemap.org/planet/latest/${z}/${x}/${y}.pbf`
+  return `https://tiles.openfreemap.org/planet/latest/${z}/${x}/${y}.pbf`
 }
 export function transformRequest(url: string) {
   if (url.startsWith('pmtileset://')) {
@@ -21,14 +12,16 @@ export function transformRequest(url: string) {
   }
   return { url }
 }
-export function styleFor(dark: boolean, zone?: Zone): StyleSpecification | string {
-  if (config.styleUrl) return config.styleUrl
+export function styleFor(dark: boolean, zone?: Zone, live = false): StyleSpecification | string {
+  if (!live && config.styleUrl) return config.styleUrl
   const land = dark ? '#15202a' : '#ecede8',
     park = dark ? '#19332f' : '#cde7c7',
     water = dark ? '#203e58' : '#b3d8f0',
     road = dark ? '#334355' : '#ffffff',
     casing = dark ? '#182631' : '#dadfdc'
-  const layers: LayerSpecification[] = [{ id: 'land', type: 'background', paint: { 'background-color': land } }]
+  const layers: LayerSpecification[] = [
+    { id: 'land', type: 'background', paint: { 'background-color': land } },
+  ]
   for (const [layer, color] of Object.entries({
     landuse: dark ? '#19282f' : '#e6e9e5',
     park,
@@ -185,14 +178,14 @@ export function styleFor(dark: boolean, zone?: Zone): StyleSpecification | strin
   } as LayerSpecification)
   return {
     version: 8,
-    glyphs: location.origin + '/region/font-{range}.pbf?f={fontstack}',
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       osm: { type: 'vector', tiles: ['pmtileset://{z}/{x}/{y}'], maxzoom: 14 },
       sectors: {
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: (zone?.labels || []).map((l) => ({
+          features: (live ? [] : zone?.labels || []).map((l) => ({
             type: 'Feature',
             properties: { name: l.name },
             geometry: { type: 'Point', coordinates: l.point },
@@ -200,6 +193,6 @@ export function styleFor(dark: boolean, zone?: Zone): StyleSpecification | strin
         },
       },
     },
-    layers,
+    layers: live ? layers.filter((layer) => layer.id !== 'landmark' && layer.id !== 'sectors') : layers,
   }
 }

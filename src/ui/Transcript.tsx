@@ -14,13 +14,20 @@ import {
 } from 'lucide-react'
 import type { Ast, Lang, Result, Source } from '../data/contracts'
 import { samples } from '../data/fixtures'
+import { useRepo } from '../data/client'
 import { useShortcut } from './context'
 import { languageNames } from './messages'
 import { langOf } from '../utils/browser'
 import { Banner, Copy, Panel, ReceiptBadge, Segments, Spinner, Tip } from './base'
 import Voice from './Voice'
 
-export type InputText = { text: string; lang: Lang; source: Source; confidence?: number }
+export type InputText = {
+  text: string
+  lang: Lang
+  source: Source
+  confidence?: number
+  review_token?: string
+}
 export const stages = ['Input', 'Review', 'Parse', 'Solve', 'Result']
 export function PipelineStepper({ stage, result }: { stage: number; result?: Result }) {
   return (
@@ -67,8 +74,26 @@ export function Composer({
 }) {
   const [value, set] = useState(''),
     [pasteError, error] = useState(false)
-  function review(text: string, lang = langOf(text), origin = source, confidence?: number) {
-    onReview({ text, lang, source: origin, confidence })
+  const anchors = useRepo('observations')
+  const site = anchors.source === 'Live' ? anchors.data?.find((a) => a.name.length < 24)?.name : undefined
+  const examples: typeof samples =
+    source === 'Demo data'
+      ? samples
+      : site
+        ? [
+            { lang: 'en', text: `Near ${site}` },
+            { lang: 'hi', text: `${site} \u0915\u0947 \u092a\u093e\u0938` },
+            { lang: 'or', text: `${site} \u0b2a\u0b3e\u0b16\u0b30\u0b47` },
+          ]
+        : []
+  function review(
+    text: string,
+    lang = langOf(text),
+    origin = source,
+    confidence?: number,
+    review_token?: string,
+  ) {
+    onReview({ text, lang, source: origin, confidence, review_token })
   }
   const type = () => setMode('Type')
   return (
@@ -91,7 +116,11 @@ export function Composer({
             lang={langOf(value)}
             aria-label={t('Address')}
             onChange={(e) => set(e.target.value)}
-            placeholder={t('e.g., behind Hanuman Mandir, 2nd lane left, yellow gate')}
+            placeholder={
+              source === 'Live'
+                ? examples[0]?.text || 'Describe a public landmark'
+                : t('e.g., behind Hanuman Mandir, 2nd lane left, yellow gate')
+            }
           />
           <div className="between small-text">
             <button
@@ -121,13 +150,13 @@ export function Composer({
           </button>
         </div>
       )}
-      <div className="try-samples">
+      <div className="try-samples" hidden={!examples.length}>
         <div className="between">
           <span className="small-text">{t('Try an example')}</span>
-          <span className="micro">{t('Demo data')}</span>
+          <span className="micro">{source === 'Live' ? 'Public landmark' : t('Demo data')}</span>
         </div>
         <div className="row">
-          {samples.map((x) => (
+          {examples.map((x) => (
             <button
               className="btn small tint pill"
               key={x.lang}
@@ -173,7 +202,8 @@ export function TranscriptEditor({
   source: Source
 }) {
   const [confirmed, confirm] = useState(false),
-    [preview, toggle] = useState(false)
+    [preview, toggle] = useState(false),
+    [fromSpeech] = useState(!!input.review_token)
   const sensitive: string[] = []
   const masked = redact(input.text, sensitive)
   function submit() {
@@ -191,7 +221,13 @@ export function TranscriptEditor({
           disabled={busy}
           value={input.text}
           onChange={(e) => {
-            onEdit({ ...input, text: e.target.value, lang: langOf(e.target.value) })
+            onEdit({
+              ...input,
+              text: e.target.value,
+              lang: langOf(e.target.value),
+              review_token: undefined,
+              confidence: undefined,
+            })
             confirm(false)
           }}
         />
@@ -203,7 +239,12 @@ export function TranscriptEditor({
               disabled={busy}
               value={input.lang}
               onChange={(e) => {
-                onEdit({ ...input, lang: e.target.value as Lang })
+                onEdit({
+                  ...input,
+                  lang: e.target.value as Lang,
+                  review_token: undefined,
+                  confidence: undefined,
+                })
                 confirm(false)
               }}
             >
@@ -215,7 +256,9 @@ export function TranscriptEditor({
             </select>
           </label>
           <small>
-            {input.confidence == null ? 'Script detected' : `${Math.round(input.confidence * 100)}% confidence`}
+            {input.confidence == null
+              ? 'Script detected'
+              : `${Math.round(input.confidence * 100)}% confidence`}
           </small>
         </div>
         <button className="between text-sm" aria-expanded={preview} onClick={() => toggle(!preview)}>
@@ -236,6 +279,7 @@ export function TranscriptEditor({
         )}
         <small id="edit-hint">
           {t("Automatic detection can miss names. Edit anything you'd rather not send.")}
+          {fromSpeech && !input.review_token && ' Your correction will be reviewed and sent as typed input.'}
         </small>
         <label className="check">
           <input
@@ -269,9 +313,10 @@ export function TranscriptEditor({
 }
 function HighlightedSpans({ ast, text }: { ast: Ast; text: string }) {
   let offset = 0
+  const codepoints = [...text]
   const parts: ReactNode[] = []
   ast.spans.forEach((s, i) => {
-    parts.push(text.slice(offset, s.start))
+    parts.push(codepoints.slice(offset, s.start).join(''))
     parts.push(
       <Tip key={i} text={`${s.type}: ${s.start} to ${s.end}`}>
         <span className={'span-text ' + s.type}>
@@ -287,7 +332,7 @@ function HighlightedSpans({ ast, text }: { ast: Ast; text: string }) {
   return (
     <div className="spans">
       {parts}
-      {text.slice(offset)}
+      {codepoints.slice(offset).join('')}
     </div>
   )
 }

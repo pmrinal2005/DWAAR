@@ -62,7 +62,9 @@ export default function Cards() {
                   <QrCode size={18} />
                   <code>{c.id}</code>
                 </span>
-                <Provenance source={online ? q.source : copy!.source} />
+                <Provenance
+                  source={online ? q.source : copy?.source === 'Live' ? 'Saved copy' : copy!.source}
+                />
               </div>
               <Schematic card={c} />
               <div className="between">

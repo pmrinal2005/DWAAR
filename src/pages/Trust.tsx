@@ -54,7 +54,7 @@ const metrics = [
 function ModelGate({ report, source }: Props) {
   const [lang, change] = useState(report.evaluations[0]?.language),
     [cohort, filter] = useState(report.evaluations[0]?.cohort),
-    [active, set] = useState('Adaption')
+    [active, set] = useState(report.promotion === 'Promoted' ? 'Adaption' : 'Deterministic')
   const [busy, start] = useState(false),
     [error, fail] = useState(''),
     [response, show] = useState<Ast>()
@@ -79,7 +79,7 @@ function ModelGate({ report, source }: Props) {
       const ast = await send(
         'trust',
         'trust/parse',
-        { run_id: report.run_id, transcript: d.transcript, language: d.language, cohort: d.cohort, model },
+        { run_id: report.run_id, example_id: d.example_id, model },
         astSchema,
         () => null,
         source,
@@ -108,7 +108,12 @@ function ModelGate({ report, source }: Props) {
           onChange={(s) => filter(s)}
           className="light"
         />
-        <Segments label={t('Evaluation language')} items={languages} value={lang} onChange={(l) => change(l)} />
+        <Segments
+          label={t('Evaluation language')}
+          items={languages}
+          value={lang}
+          onChange={(l) => change(l)}
+        />
       </div>
       {!data ? (
         <Empty title={t('No evaluation published yet')} />
@@ -135,30 +140,41 @@ function ModelGate({ report, source }: Props) {
               <section key={m.model} className={'model-col ' + (active === m.model ? 'chosen' : '')}>
                 <div className="between">
                   <h3>{m.model}</h3>
-                  <Provenance source={source} />
+                  <Provenance source={m.accuracy === null ? 'Unavailable' : source} />
                 </div>
                 <div className="model-ast">
                   <code>{t('patascript_v3')}</code>
                   <div className="ast-steps" lang={langOf(data.transcript)}>
-                    {astFor(m).waypoints.map((v, i) => (
+                    {astFor(m)?.waypoints.map((v, i) => (
                       <span
                         key={i}
-                        className={data.models.every((n) => astFor(n).waypoints[i] === v) ? '' : 'diff-span'}
+                        className={data.models.every((n) => astFor(n)?.waypoints[i] === v) ? '' : 'diff-span'}
                       >
                         {i + 1}. {v}
                       </span>
                     ))}
                   </div>
-                  <details>
-                    <summary>{t('View AST')}</summary>
-                    <pre>{JSON.stringify(astFor(m), null, 2)}</pre>
-                  </details>
+                  {!astFor(m) && <small>Not measured</small>}
+                  {astFor(m) && (
+                    <details>
+                      <summary>{t('View AST')}</summary>
+                      <pre>{JSON.stringify(astFor(m), null, 2)}</pre>
+                    </details>
+                  )}
                 </div>
                 {metrics.map(([key, name, higher]) => {
-                  const scores = data.models.map((x) => x[key]),
+                  const scores = data.models.map((x) => x[key]).filter((s) => s !== null),
                     score = m[key],
-                    best = score === (higher ? Math.max(...scores) : Math.min(...scores)),
+                    best =
+                      scores.length === 3 && score === (higher ? Math.max(...scores) : Math.min(...scores)),
                     safety = key === 'wrong'
+                  if (score === null)
+                    return (
+                      <div className="metric-line between" key={key}>
+                        {name}
+                        <small>Not measured</small>
+                      </div>
+                    )
                   return (
                     <div className={'metric-line ' + (safety ? 'safety' : '')} key={key}>
                       <div className="between">
@@ -185,7 +201,11 @@ function ModelGate({ report, source }: Props) {
                     </div>
                   )
                 })}
-                <JointMetric area={m.area} containment={m.containment} resolution={m.resolution} />
+                {m.area !== null && m.containment !== null && m.resolution !== null ? (
+                  <JointMetric area={m.area} containment={m.containment} resolution={m.resolution} />
+                ) : (
+                  <small>Containment and area not measured</small>
+                )}
               </section>
             ))}
           </div>

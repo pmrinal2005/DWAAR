@@ -229,6 +229,10 @@
   color: #263760;
   border-color: #263760;
 }
+.map-view .pin.landmark.hub_verified {
+  border: 4px solid #b5fc51;
+  background: #223323;
+}
 .map-view .pin.landmark.deprecated {
   background: #79828e;
 }
@@ -253,7 +257,6 @@
 }
 .map-view .pin.entrance.verified {
   border: 3px solid #0ea06d;
-  margin-left: 65px;
 }
 .map-view .pin.branch {
   background: #855cea;

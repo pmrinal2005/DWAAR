@@ -1,0 +1,18 @@
+name: PataMesh judging health monitor
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    if: vars.PATAMESH_WARM == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check database and graph revision
+        env:
+          SITE: ${{ vars.PATAMESH_ORIGIN }}
+        run: |
+          test "${SITE:0:8}" = 'https://'
+          curl --silent --show-error --fail --max-time 90 "$SITE/v1/health" | jq -e '.ok == true and .graph_revision >= 0'

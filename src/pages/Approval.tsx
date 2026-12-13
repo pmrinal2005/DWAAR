@@ -38,13 +38,13 @@ import { go, useApp } from '../ui/context'
 import { errorText, formatDate, langOf } from '../utils/browser'
 import { DuplicateList } from './Hub'
 
-export function blockedReason(p: Proposal, user: Identity) {
+export function blockedReason(p: Proposal, user: Identity, live = false) {
   if (p.state === 'consumed') return { text: 'This approval was already used.', icon: Lock }
   if (p.state === 'rejected') return { text: 'This proposal was rejected.', icon: XCircle }
   if (p.state === 'stale' || p.current_version !== p.base_version)
     return { text: 'Stale proposal: the map changed since this was drafted', icon: CircleAlert, stale: true }
   if (p.proposer === user.name) return { text: "You can't approve your own proposal", icon: UserRoundX }
-  if (!['Supervisor', 'Ops lead'].includes(user.role) || !user.zones.includes(p.zone))
+  if (!live && (!['Supervisor', 'Ops lead'].includes(user.role) || !user.zones.includes(p.zone)))
     return { text: "Your role doesn't cover this zone.", icon: Globe }
 }
 function HoldToConfirm({
@@ -184,14 +184,15 @@ function IntegrityStrip({ p, source }: { p: Proposal; source: Source }) {
   )
 }
 export default function Approval() {
-  const { path, user, open, online } = useApp(),
-    q = useDetail('proposals', path.split('/')[3]),
+  const { path, params, user, online } = useApp(),
+    q = useDetail('proposals', path.split('/')[3] || params.get('proposal') || undefined),
     graph = useRepo('graph')
   const [focus, locate] = useState<Position>(),
     [action, setAction] = useState(''),
     [error, fail] = useState(''),
     [reject, setReject] = useState(false),
     [reason, set] = useState(''),
+    [key, setKey] = useState(''),
     [applied, store] = useState<Proposal>()
   const p = applied || q.data,
     source = q.source
@@ -205,15 +206,7 @@ export default function Approval() {
     return (
       <div className="page review-gate">
         <Panel title={t('Proposal review')} source={graph.source}>
-          <Empty
-            title={t('Sign in to review this proposal')}
-            icon={KeyRound}
-            text="Approval requires first-party sign-in in the same workspace."
-          >
-            <button className="btn primary" onClick={() => open('signIn')}>
-              {t('Sign in')}
-            </button>
-          </Empty>
+          <Empty title="Session unavailable" icon={KeyRound} text="Reconnect to review this proposal." />
         </Panel>
       </div>
     )
@@ -226,12 +219,18 @@ export default function Approval() {
         <ErrorState error={q.error || 'Proposal not found'} retry={q.retry} />
       </div>
     )
-  const blocked = blockedReason(p, user),
+  const live = source === 'Live'
+  const blocked =
+      params.has('hash') && params.get('hash') !== p.hash
+        ? { text: 'This link does not match the proposal hash.', icon: Lock, stale: false }
+        : blockedReason(p, user, live),
+    locked = live && !key,
     busy = !!action
   async function decide(what: 'approve' | 'reject' | 'redraft') {
     if (
       !p ||
       !user ||
+      locked ||
       busy ||
       (blocked && !(blocked.stale && what === 'redraft')) ||
       (what === 'reject' && !reason.trim())
@@ -240,7 +239,7 @@ export default function Approval() {
     setAction(what)
     fail('')
     try {
-      const next = await api.decide(p, what, user.name, reason)
+      const next = await api.decide(p, what, user.name, reason, live ? key : undefined)
       if (what === 'redraft') {
         go('/hub?tab=Proposals&id=' + next.id)
         return
@@ -253,10 +252,11 @@ export default function Approval() {
       fail(errorText(e))
       setReject(false)
     } finally {
+      setKey('')
       setAction('')
     }
   }
-  const success = applied?.audit
+  const success = applied?.state === 'consumed' ? applied.audit : undefined
   return (
     <div className="page approval">
       <div className="page-head">
@@ -266,7 +266,7 @@ export default function Approval() {
             {t('Back to proposals')}
           </Link>
           <div className="wrap-row">
-            <h1>{t('Proposal review')}</h1>
+            {path !== '/hub' && <h1>{t('Proposal review')}</h1>}
             <code>{p.id}</code>
             <StatusChip value={p.state} />
             <StatusChip value={p.action} />
@@ -279,7 +279,7 @@ export default function Approval() {
         <div className="row">
           <Avatar name={user.name} index={1} />
           <div>
-            <small>{t('You are approving as')}</small>
+            <small>{live ? 'Current session' : t('You are approving as')}</small>
             <strong>
               {user.name} · {user.role} · {user.zones.join(', ')}
             </strong>
@@ -316,7 +316,7 @@ export default function Approval() {
         blocked && (
           <Banner kind="warn" icon={blocked.icon}>
             <b>{blocked.text}</b> {p.rejection}
-            {blocked.stale && (
+            {blocked.stale && !live && (
               <button className="ml-3" disabled={busy} onClick={() => void decide('redraft')}>
                 {t('Request redraft')}
               </button>
@@ -350,6 +350,21 @@ export default function Approval() {
           {!success && (
             <Panel title={t('Decision')} icon={ShieldCheck} source={source}>
               <div className="stack">
+                {live && !blocked && (
+                  <label>
+                    Supervisor Authorization Key
+                    <input
+                      type="password"
+                      value={key}
+                      autoComplete="off"
+                      disabled={busy}
+                      onChange={(event) => setKey(event.target.value)}
+                    />
+                    <small>
+                      The server checks your zone and identity. You cannot approve your own proposal.
+                    </small>
+                  </label>
+                )}
                 <Banner icon={Info}>
                   {p.action} {p.after.name} {t('from version')} {p.base_version} {t('to version')}{' '}
                   {p.after.version}
@@ -357,11 +372,15 @@ export default function Approval() {
                 </Banner>
                 <div className="wrap-row">
                   <HoldToConfirm
-                    disabled={!!blocked || busy}
+                    disabled={!!blocked || busy || locked}
                     pending={action === 'approve'}
                     confirm={() => void decide('approve')}
                   />
-                  <button className="btn danger" disabled={busy || !!blocked} onClick={() => setReject(true)}>
+                  <button
+                    className="btn danger"
+                    disabled={busy || !!blocked || locked}
+                    onClick={() => setReject(true)}
+                  >
                     {t('Reject')}
                   </button>
                 </div>

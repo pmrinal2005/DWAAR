@@ -1,0 +1,214 @@
+{
+  "date": "2026-12-13T06:41:21.822790+00:00",
+  "run_id": "baseline-b5adcc6c89ed",
+  "checkpoint": "Not measured",
+  "model_id": null,
+  "version": "patascript_v3",
+  "locked": true,
+  "dataset": "b5adcc6c89edd3dbe3b5e5f301abb52c26f7a23b7c3c9e47127ece2e073bc2e8",
+  "evaluated_rows": 180,
+  "complete": false,
+  "graph_revision": 2,
+  "promotion": "Pending",
+  "evaluations": [
+    {
+      "cohort": "Synthetic public OSM",
+      "language": "English",
+      "example_id": "ex_a5beb23dfa167e52",
+      "transcript": "Near Traffic Park",
+      "lang": "en",
+      "models": [
+        {
+          "model": "Deterministic",
+          "completed": 60,
+          "accuracy": 83.33333,
+          "wrong": 0.0,
+          "abstention": 33.33333,
+          "resolution": 60.0,
+          "containment": 66.66667,
+          "area": 3810.88,
+          "speech": null,
+          "ast": {
+            "schema": "patascript_v3",
+            "spans": [
+              {
+                "start": 0,
+                "end": 4,
+                "text": "Near",
+                "type": "relations"
+              },
+              {
+                "start": 5,
+                "end": 17,
+                "text": "Traffic Park",
+                "type": "place_mentions"
+              }
+            ],
+            "waypoints": [
+              "Traffic Park"
+            ]
+          }
+        },
+        {
+          "model": "Stock",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        },
+        {
+          "model": "Adaption",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        }
+      ]
+    },
+    {
+      "cohort": "Synthetic public OSM",
+      "language": "Hindi / Hinglish",
+      "example_id": "ex_93b7ad88350806f6",
+      "transcript": "Traffic Park के पास",
+      "lang": "hi",
+      "models": [
+        {
+          "model": "Deterministic",
+          "completed": 60,
+          "accuracy": 83.33333,
+          "wrong": 0.0,
+          "abstention": 33.33333,
+          "resolution": 60.0,
+          "containment": 66.66667,
+          "area": 3810.88,
+          "speech": null,
+          "ast": {
+            "schema": "patascript_v3",
+            "spans": [
+              {
+                "start": 0,
+                "end": 12,
+                "text": "Traffic Park",
+                "type": "place_mentions"
+              },
+              {
+                "start": 13,
+                "end": 19,
+                "text": "के पास",
+                "type": "relations"
+              }
+            ],
+            "waypoints": [
+              "Traffic Park"
+            ]
+          }
+        },
+        {
+          "model": "Stock",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        },
+        {
+          "model": "Adaption",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        }
+      ]
+    },
+    {
+      "cohort": "Synthetic public OSM",
+      "language": "Odia / Odia-English",
+      "example_id": "ex_bee178edae99b19f",
+      "transcript": "Traffic Park ପାଖରେ",
+      "lang": "or",
+      "models": [
+        {
+          "model": "Deterministic",
+          "completed": 60,
+          "accuracy": 66.66667,
+          "wrong": 0.0,
+          "abstention": 50.0,
+          "resolution": 46.66667,
+          "containment": 66.66667,
+          "area": 3810.88,
+          "speech": null,
+          "ast": {
+            "schema": "patascript_v3",
+            "spans": [
+              {
+                "start": 0,
+                "end": 12,
+                "text": "Traffic Park",
+                "type": "place_mentions"
+              },
+              {
+                "start": 13,
+                "end": 18,
+                "text": "ପାଖରେ",
+                "type": "relations"
+              }
+            ],
+            "waypoints": [
+              "Traffic Park"
+            ]
+          }
+        },
+        {
+          "model": "Stock",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        },
+        {
+          "model": "Adaption",
+          "completed": 0,
+          "accuracy": null,
+          "wrong": null,
+          "abstention": null,
+          "resolution": null,
+          "containment": null,
+          "area": null,
+          "speech": null,
+          "ast": null
+        }
+      ]
+    }
+  ],
+  "replays": [],
+  "limitations": [
+    "Synthetic, template-based language pairs only. Not independent field or speech measurements.",
+    "Per language: 60 semantic ASTs, 30 public-point targets and 10 contradictions for wrong-confident checks. Directional phrases have no independent delivery target.",
+    "Containment uses all 30 synthetic point targets. Area is the mean Core area for resolved point examples. Abstention means UNRESOLVABLE or an invalid parse.",
+    "Unmeasured lanes and speech metrics are null. No customer or private receipt is published."
+  ]
+}

@@ -205,7 +205,11 @@ function Resolved({ item: r, focus }: { item: Result; focus: (p: Position) => vo
         </button>
         <a
           className="text-link"
-          href={`https://www.openstreetmap.org/?mlat=${r.center[1]}&mlon=${r.center[0]}#map=17/${r.center[1]}/${r.center[0]}`}
+          href={
+            r.center
+              ? `https://www.openstreetmap.org/?mlat=${r.center[1]}&mlon=${r.center[0]}#map=17/${r.center[1]}/${r.center[0]}`
+              : undefined
+          }
           target="_blank"
           rel="noreferrer"
           title={t('Not validated navigation')}
@@ -313,7 +317,9 @@ export default function Speak() {
   const req = useRef(''),
     confirmed = useRef(false)
   const token =
-    tokenRepo.source === q.source ? tokenRepo.data?.find((c) => c.token === r?.clarification?.token) : undefined
+    tokenRepo.source === q.source
+      ? tokenRepo.data?.find((c) => c.token === r?.clarification?.token)
+      : undefined
   const display = token && r ? { ...r, clarification: token } : r
   useEffect(() => {
     const stageChange = (e: Event) => {
@@ -381,7 +387,7 @@ export default function Speak() {
       const response =
         answerId && r
           ? api.clarify(r, answerId)
-          : api.resolve(text, input?.lang || r?.lang || langOf(text), run, q.source)
+          : api.resolve(text, input?.lang || r?.lang || langOf(text), run, q.source, input?.review_token)
       const timer = setTimeout(() => {
         if (req.current === run) setStage(3)
       }, 235)

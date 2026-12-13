@@ -30,6 +30,7 @@ import { Avatar, IconButton, Link, ModalView, Popover, Provenance, Skeleton } fr
 import { layerNames, makeScene, camera, type LayerKey, type MapProps, type Pin } from './scene'
 import { styleFor, tileUrl, transformRequest } from './style'
 import { paintScene } from './paint'
+import { showAnchors } from './anchors'
 
 type GL = typeof import('maplibre-gl')
 function maplibre() {
@@ -233,7 +234,8 @@ function DescribedArea({ children, description }: { description: string; childre
   )
 }
 export default function MapView(props: MapProps) {
-  const { theme, zone, open, mobile, notify } = useApp()
+  const { theme, zone, open, mobile, notify, demo } = useApp()
+  const observations = useRepo('observations')
   const { mode = 'work', result: r, source, highlight, onPick, onCandidate, focus, children } = props
   const [map, setMap] = useState<GLMap>(),
     [failed, setFailed] = useState(false),
@@ -281,11 +283,23 @@ export default function MapView(props: MapProps) {
       const view = current.current,
         el = host.current
       if (!view || !el || !zone || !map || dragging.current || map.isRotating()) return
+      if (r?.status === 'RESOLVED' && r.bbox && (mode === 'work' || overview) && !('renderVectors' in map)) {
+        const width = el.offsetWidth,
+          height = el.offsetHeight
+        if (width > 180 && height > 150) {
+          const padding =
+            !mobile && width >= 520 && height >= 240
+              ? { top: 80, left: 360, bottom: 110, right: 80 }
+              : { top: Math.min(60, height / 4), left: 32, bottom: Math.min(92, height / 3), right: 72 }
+          map.fitBounds(r.bbox, { padding, maxZoom: 17, duration: instant || reduced() ? 0 : 620 })
+          return
+        }
+      }
       const next = camera(view, zone, mode, el.offsetWidth, el.offsetHeight, mobile)
       if (instant || reduced()) map.jumpTo(next)
       else map.flyTo({ ...next, duration: 700, essential: false })
     },
-    [map, mode, zone, mobile],
+    [map, mode, zone, mobile, r, overview],
   )
   useEffect(() => {
     const el = host.current
@@ -302,7 +316,7 @@ export default function MapView(props: MapProps) {
         const initial = camera(current.current, zone, mode, el.offsetWidth, el.offsetHeight, mobile)
         const m = new gl.Map({
           container: el,
-          style: styleFor(dark, zone),
+          style: styleFor(dark, zone, !demo),
           ...initial,
           minZoom: 6,
           maxZoom: 20,
@@ -320,7 +334,7 @@ export default function MapView(props: MapProps) {
         instance = m
         setZoom(initial.zoom)
         setMap(m)
-        cameraMemo.current = key
+        cameraMemo.current = ''
         if (work) m.addControl(new gl.ScaleControl({ maxWidth: 85 }), 'bottom-left')
         m.on('style.load', () => {
           if (live) setReady(true)
@@ -344,7 +358,7 @@ export default function MapView(props: MapProps) {
         ro = new ResizeObserver(() => {
           if (!live) return
           m.resize()
-          if (!m.isMoving() && (overview || small) && current.current) {
+          if (!m.isMoving() && small && current.current) {
             m.jumpTo(camera(current.current, zone, mode, el.offsetWidth, el.offsetHeight, mobile))
           }
         })
@@ -393,7 +407,7 @@ export default function MapView(props: MapProps) {
       ro?.disconnect()
       instance?.remove()
     }
-  }, [zone?.name, dark, mode])
+  }, [zone?.name, dark, mode, demo])
   useEffect(() => {
     if (!map || !ready || !scene) return
     if (cameraMemo.current !== key) {
@@ -401,10 +415,28 @@ export default function MapView(props: MapProps) {
       refit()
       cameraMemo.current = key
     }
-    const dispose = paintScene(map, scene.shapes, sceneId.current !== key)
+    const dispose = paintScene(map, scene.shapes, sceneId.current !== key, !!r?.bbox)
     sceneId.current = key
     return dispose
   }, [map, ready, scene, key, refit])
+  useEffect(() => {
+    if (!map || !ready || !host.current || (!overview && mode !== 'work')) return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => refit(true))
+    })
+    observer.observe(host.current)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [map, ready, overview, mode, refit])
+  const abstained = r?.status === 'UNRESOLVABLE' || r?.status === 'TEMPORARILY_UNAVAILABLE'
+  useEffect(() => {
+    if (!map || !ready || hidden.has('anchor') || abstained || observations.source !== 'Live' || mini) return
+    return showAnchors(map, observations.data ?? [], r?.anchor, setAnchor)
+  }, [map, ready, hidden, abstained, observations, r?.anchor, mini])
   const pan = useCallback(
     (position: Position, atZoom = 16) => {
       if (!map || dragging.current || map.isRotating()) return
@@ -468,19 +500,35 @@ export default function MapView(props: MapProps) {
     )
   }
   if (!scene || !zone) return <Skeleton height={180} />
-  const pins: Pin[] = me
-    ? [...scene.pins, { position: me, name: 'Your location', type: 'location' }]
-    : scene.pins
+  const pins: Pin[] = [...scene.pins]
+  if (
+    map &&
+    'renderVectors' in map &&
+    observations.source === 'Live' &&
+    !hidden.has('anchor') &&
+    !abstained
+  ) {
+    for (const a of observations.data ?? []) {
+      pins.push({ type: 'landmark', name: a.name, position: a.point, anchor: a, status: a.source })
+    }
+  }
+  if (me && !abstained) pins.push({ position: me, name: 'Your location', type: 'location' })
   const toggles = Object.entries(layerNames).filter(([key]) => key !== 'heat' || mode === 'hub') as [
     LayerKey,
     string,
   ][]
   return (
-    <div className={`map-view map-${mode} ${expanded ? 'expanded' : ''} ${props.className || ''}`} ref={frame}>
+    <div
+      className={`map-view map-${mode} ${expanded ? 'expanded' : ''} ${props.className || ''}`}
+      ref={frame}
+    >
       <DescribedArea description={scene.description}>
         <div className="map-host" ref={host} />
         {!ready && !failed && <div className="map-loading skeleton" />}
         {failed && <span className="map-failed">{t('Basemap unavailable')}</span>}
+        {!demo && !failed && observations.error && (
+          <span className="map-failed">Public anchors unavailable</span>
+        )}
         {map && (
           <Markers
             pins={pins}
@@ -492,7 +540,7 @@ export default function MapView(props: MapProps) {
             zoom={zoom}
           />
         )}
-        {anchor && <AnchorPopup anchor={anchor} close={() => setAnchor(undefined)} />}
+        {!abstained && anchor && <AnchorPopup anchor={anchor} close={() => setAnchor(undefined)} />}
         {scene.noArea && <span className="chip bad no-area">{t('No feasible area')}</span>}
         {source && work && (
           <div className="map-source">

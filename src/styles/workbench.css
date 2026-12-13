@@ -470,7 +470,7 @@
 .proof-floating.glass {
   position: absolute;
   top: 17px;
-  right: 73px;
+  left: 70px;
   border-radius: 20px;
   padding: 16px;
   width: 256px;
@@ -481,6 +481,19 @@
 }
 .proof-floating.glass.closed {
   padding: 10px 14px;
+}
+.map-work .proof-floating.glass {
+  left: 16px;
+  top: 59px;
+  max-width: calc(100% - 92px);
+}
+.speak-work .work-body {
+  padding-bottom: max(var(--bottom, 0px), 110px);
+  scroll-padding-block: 12px;
+}
+.speak-work .joint-metric {
+  scroll-margin-block: 8px;
+  flex-wrap: wrap;
 }
 .proof-floating h3 {
   font-size: 14.5px;

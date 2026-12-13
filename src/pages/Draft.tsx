@@ -22,6 +22,7 @@ export default function Draft({ start }: { start: DraftStart }) {
     [point, position] = useState(g?.point || anchor?.point || start.point),
     [target, setTarget] = useState(anchor?.name || '')
   const [notes, setNotes] = useState(''),
+    [key, setKey] = useState(''),
     [file, attach] = useState<File>(),
     [dupes, check] = useState<Duplicate[]>(),
     [focus, locate] = useState<Position>(),
@@ -55,11 +56,13 @@ export default function Draft({ start }: { start: DraftStart }) {
             gap_id: g?.id,
           },
           user.name,
+          q.source === 'Live' ? key : undefined,
         ),
       )
     } catch (e) {
       fail(errorText(e))
     } finally {
+      if (dupes) setKey('')
       set(false)
     }
   }
@@ -82,11 +85,7 @@ export default function Draft({ start }: { start: DraftStart }) {
           </Link>
         </Empty>
       ) : !user ? (
-        <Empty title={t('Sign in to draft a proposal')}>
-          <button className="btn primary" onClick={() => open('signIn')}>
-            {t('Sign in')}
-          </button>
-        </Empty>
+        <Empty title="Session unavailable" text="Reconnect to draft a proposal." />
       ) : (
         <form
           className="draft-form stack"
@@ -184,6 +183,17 @@ export default function Draft({ start }: { start: DraftStart }) {
               ))}
             </div>
           )}
+          {q.source === 'Live' && (
+            <label>
+              Supervisor Authorization Key (optional)
+              <input
+                type="password"
+                autoComplete="off"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </label>
+          )}
           <h3 className="row">
             <Crosshair size={17} />
             {t('Location')}
@@ -240,7 +250,11 @@ export default function Draft({ start }: { start: DraftStart }) {
               <Paperclip size={15} />
               {t('Attachment (optional)')}
             </span>
-            <input type="file" accept="image/*,application/pdf" onChange={(e) => attach(e.target.files?.[0])} />
+            <input
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+              onChange={(e) => attach(e.target.files?.[0])}
+            />
           </label>
           <Banner>
             {t('Attachments and evidence should not contain personal data or customer addresses.')}

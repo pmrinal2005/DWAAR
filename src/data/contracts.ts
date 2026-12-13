@@ -20,7 +20,10 @@ export const reasons = {
 } as const
 export const outcomes = [...statuses]
 const outcome = { status: picklist(statuses), reason_code: picklist(Object.values(reasons).flat()) }
-const xy = tuple([v.pipe(num, v.minValue(-180), v.maxValue(180)), v.pipe(num, v.minValue(-90), v.maxValue(90))])
+const xy = tuple([
+  v.pipe(num, v.minValue(-180), v.maxValue(180)),
+  v.pipe(num, v.minValue(-90), v.maxValue(90)),
+])
 const line = array(xy)
 const loop = v.pipe(
   line,
@@ -28,7 +31,20 @@ const loop = v.pipe(
   v.check((s) => String(s[0]) === String(s[s.length - 1]), 'Open polygon'),
 )
 const polygon = object({ type: literal('Polygon'), coordinates: v.pipe(array(loop), v.minLength(1)) })
+const region = v.union([
+  polygon,
+  object({
+    type: literal('MultiPolygon'),
+    coordinates: v.pipe(array(v.pipe(array(loop), v.minLength(1))), v.minLength(1)),
+  }),
+])
+const bbox = tuple([num, num, num, num])
 const place = object({
+  id: optional(id),
+  source: optional(picklist(['osm', 'hub_verified'])),
+  osm_id: optional(nullable(num)),
+  version: optional(num),
+  graph_revision: optional(num),
   name: str,
   lang,
   aliases: array(str),
@@ -44,9 +60,21 @@ const access = object({
   evidence: optional(str),
   closure: optional(object({ source: str, expires_at: date, text: str })),
 })
-const rings = object({ core: polygon, broader: polygon, boundary: polygon, areas: tuple([num, num, num]) })
+const rings = object({
+  core: region,
+  broader: region,
+  boundary: region,
+  search: optional(region),
+  areas: tuple([num, num, num]),
+})
 const geometry = {
   center: xy,
+  bbox: optional(bbox),
+  route_polyline: optional(line),
+  hard_exclusions: optional(array(polygon)),
+  anchor_point: optional(xy),
+  entrance_point: optional(nullable(xy)),
+  vehicle_stop_point: optional(nullable(xy)),
   anchor: optional(place),
   route: line,
   waypoints: array(object({ name: str, point: xy })),
@@ -111,6 +139,9 @@ const proof = object({ text: str, evidence: str, layer: str })
 const rawResult = object({
   ...base,
   ...geometry,
+  center: nullable(xy),
+  geometry: optional(nullable(region)),
+  proof_hash: optional(str),
   ...outcome,
   text: str,
   operator: str,
@@ -132,7 +163,10 @@ export const resultSchema = v.pipe(
   rawResult,
   v.check((r) => reasons[r.status].some((x) => x === r.reason_code), 'Invalid outcome / reason combination'),
   v.check(
-    (r) => r.status !== 'RESOLVED' || (!!r.rings && !!(r.digipin || r.reference)),
+    (r) =>
+      r.status === 'RESOLVED'
+        ? !!r.center && r.geometry !== null && !!r.rings && !!(r.digipin || r.reference)
+        : !r.rings && r.geometry == null && r.center === null,
     'Missing handoff geometry',
   ),
   v.check((r) => r.status !== 'NEEDS_CLARIFICATION' || !!r.clarification, 'Missing clarification token'),
@@ -144,12 +178,12 @@ export const resultSchema = v.pipe(
 )
 const cardBase = {
   ...base,
+  cap: optional(v.pipe(str, v.regex(/^[\w-]{43}$/))),
+  svg: optional(v.pipe(str, v.includes('OpenStreetMap contributors'), v.maxLength(500000))),
   version: num,
   expires_at: date,
   title: str,
   status: literal('RESOLVED'),
-  recipient: optional(tuple([str, str])),
-  feedback: optional(str),
 }
 const audio = object({ url, voice: str, version: str, duration: num })
 const step = object({ text: str, audio: optional(audio) })
@@ -159,8 +193,11 @@ export const exactSchema = v.pipe(
     ...geometry,
     tier: literal('Exact'),
     fuzzy_id: optional(id),
+    fuzzy_cap: optional(str),
+    recipient: optional(tuple([str, str])),
+    feedback: optional(str),
     reason_code: picklist(reasons.RESOLVED),
-    steps: tuple([step, step, step]),
+    steps: v.pipe(array(step), v.minLength(1), v.maxLength(3)),
   }),
   v.check((r) => safePin(r), 'Gate evidence missing'),
 )
@@ -187,7 +224,7 @@ export const gapSchema = object({
   history: array(str),
   teammate: optional(collaborator),
 })
-export const actions = ['Create', 'Edit', 'Alias', 'Merge', 'Rollback'] as const
+export const actions = ['Create', 'Edit', 'Alias', 'Merge', 'Rollback', 'Deprecate'] as const
 const entity = object({ name: str, aliases: array(str), point: xy, status: str, version: num })
 const audit = object({
   reviewer: str,
@@ -236,6 +273,8 @@ const zone = object({
   labels: array(object({ name: str, point: xy })),
 })
 const graph = object({
+  bbox: optional(bbox),
+  metric_srid: optional(literal(32645)),
   graph_revision: num,
   as_of: date,
   change: str,
@@ -254,16 +293,17 @@ export const integrationSchema = object({
 const speech = object({ provider: str, configured: bool })
 const metric = object({
   model: parser.entries.name,
-  accuracy: num,
-  wrong: num,
-  abstention: num,
-  containment: num,
-  area: num,
-  resolution: num,
-  speech: num,
-  ast: astSchema,
+  accuracy: nullable(num),
+  wrong: nullable(num),
+  abstention: nullable(num),
+  containment: nullable(num),
+  area: nullable(num),
+  resolution: nullable(num),
+  speech: nullable(num),
+  ast: nullable(astSchema),
 })
 const evaluation = object({
+  example_id: optional(id),
   cohort: str,
   language: str,
   transcript: str,
@@ -271,7 +311,9 @@ const evaluation = object({
 })
 const report = object({
   name: str,
-  checks: array(object({ name: str, state: picklist(['Pass', 'Fail', 'Untested']), evidence: optional(str) })),
+  checks: array(
+    object({ name: str, state: picklist(['Pass', 'Fail', 'Untested']), evidence: optional(str) }),
+  ),
 })
 const replay = object({
   result: resultSchema,
@@ -320,20 +362,26 @@ export const schemas = {
 }
 export const responseSchemas = {
   duplicates: array(duplicate),
-  transcribe: object({ text: str, lang, confidence: optional(num) }),
+  transcribe: object({ text: str, lang, confidence: optional(nullable(num)), review_token: optional(str) }),
   triage,
-  ack: object({ ok: literal(true) }),
-  audio: tuple([audio, audio, audio]),
+  ack: v.union([object({ ok: literal(true) }), object({ accepted: literal(true) })]),
+  audio: v.pipe(array(audio), v.minLength(1), v.maxLength(3)),
 }
 export type Domain = keyof typeof schemas
 export type Payloads = { [K in Domain]: v.InferOutput<(typeof schemas)[K]> }
-export type Source = 'Demo data' | 'Live' | 'Recorded Replay' | 'Unavailable'
+export type Source = 'Demo data' | 'Live' | 'Recorded Replay' | 'Saved copy' | 'Unavailable'
 export type Result = v.InferOutput<typeof resultSchema>
 export type Status = Result['status']
 export type Reason = Result['reason_code']
 export type Lang = Result['lang']
-export type Position = Result['center']
+export type Position = v.InferOutput<typeof xy>
 export type Polygon = v.InferOutput<typeof polygon>
+export type Region = v.InferOutput<typeof region>
+export function polygons(area: Region): Polygon[] {
+  return area.type === 'Polygon'
+    ? [area]
+    : area.coordinates.map((coordinates) => ({ type: 'Polygon', coordinates }))
+}
 export type Anchor = v.InferOutput<typeof place>
 export type Receipt = v.InferOutput<typeof receiptSchema>
 export type Ast = v.InferOutput<typeof astSchema>

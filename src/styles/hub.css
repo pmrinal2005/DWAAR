@@ -366,6 +366,26 @@
 .approval .page-head h1 {
   margin-right: 7px;
 }
+.modal.drawer.review-drawer {
+  width: min(100%, 960px);
+}
+.review-drawer .page {
+  padding-inline: 0;
+}
+.review-drawer .approval-grid > *,
+.review-drawer .identity-strip > *,
+.review-drawer .identity-strip .row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-drawer .approval-grid label {
+  display: grid;
+  gap: 8px;
+}
+.approval code, .proposal-row code, .hub-info code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .identity-strip {
   display: flex;
   gap: 18px 44px;

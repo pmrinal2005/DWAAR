@@ -251,7 +251,7 @@ function demoResult(
     lang,
     status,
     reason_code: reason,
-    center: showAnchor ? center : zone.center,
+    center: resolved ? center : null,
     anchor: showAnchor ? anchor : undefined,
     ast: reason === 'STT_OUTAGE' ? undefined : ast,
     parser: {
@@ -456,7 +456,7 @@ export function demoCards(
     reason_code: r.digipin ? 'EXACT_GATE_VERIFIED' : 'BOUNDED_AREA_ONLY',
     recipient,
     steps: [{ text: steps[0] }, { text: steps[1] }, { text: steps[2] }],
-    center: r.center,
+    center: r.center!,
     anchor: r.anchor,
     entrance: r.entrance,
     stop: r.stop,
@@ -675,7 +675,7 @@ function trust(records: Result[]): Trust {
         'The word right depends on the direction of approach.',
         'A similar name led to the wrong public landmark.',
       ][i],
-      baseline: move(records[idx].center, -180, 80),
+      baseline: move(records[idx].center ?? zone.center, -180, 80),
     })),
     pair: [
       { phrase: 'Left of the temple', parse: 'relation: left_of' },

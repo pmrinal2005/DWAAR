@@ -11,6 +11,7 @@ import type {
   Source,
   Zone,
 } from '../data/contracts'
+import { polygons } from '../data/contracts'
 import { circle } from '../data/geo'
 
 export const layerNames = {
@@ -93,6 +94,8 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
     pins: Pin[] = [],
     bounds: Position[] = []
   const noArea = r?.reason_code === 'CONTRADICTORY_CONSTRAINTS'
+  if (r?.status === 'UNRESOLVABLE' || r?.status === 'TEMPORARILY_UNAVAILABLE')
+    return { pins, shapes, bounds, description: r.reason_code, noArea }
   const compact = mode === 'overview' || mode === 'compare'
   function draw(s: Shape) {
     if (!hidden.has(s.key)) shapes.push({ ...s, width: s.width + (highlight === s.key ? 2 : 0) })
@@ -122,28 +125,29 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
   if (r) {
     if (r.anchor) description.push(r.anchor.name)
     description.push(...r.waypoints.map((x) => x.name))
-    if (r.status === 'RESOLVED' && r.rings && !noArea) {
+    if (r.status === 'RESOLVED' && r.rings && r.center) {
       const rings = r.rings
-      bounds.push(...rings.boundary.coordinates[0])
+      polygons(rings.boundary).forEach((p) => bounds.push(...p.coordinates[0]))
       for (const [key, fill, width, delay] of [
         ['boundary', 0.08, 1.8, 0],
         ['broader', 0.18, 1.5, 220],
         ['core', 0.35, 2, 440],
       ] as const) {
-        draw({ key, path: rings[key], width, color, fill, delay, dashed: key === 'boundary' })
+        for (const path of polygons(rings[key]))
+          draw({ key, path, width, color, fill, delay, dashed: key === 'boundary' })
       }
       description.push(
         ...rings.areas.map((a, i) => `${['Core', 'Broader', 'Search Boundary'][i]}: ${a} square meters`),
       )
       if (!compact) {
-        if (r.entrance?.point && !hidden.has('entrance'))
+        if (r.entrance?.point && !hidden.has('entrance') && (!r.digipin || hidden.has('pin')))
           pins.push({
             name: 'Delivery Entrance',
             position: r.entrance.point,
             type: 'entrance',
             status: r.entrance.status,
           })
-        if (r.stop?.point && !hidden.has('stop'))
+        if (r.stop?.point && !hidden.has('stop') && (!r.anchor?.source || r.stop.status !== 'unknown'))
           pins.push({ name: 'Vehicle Stop', position: r.stop.point, type: 'stop', status: r.stop.status })
       }
       const gate =
@@ -151,7 +155,12 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
         r.entrance?.status === 'verified' &&
         !!r.entrance.evidence &&
         !!r.digipin
-      if (!hidden.has(gate ? 'pin' : 'reference'))
+      // The live source already paints a precise pin here. Avoid covering its
+      // provenance ring with a number, truck and crosshair at the same location.
+      const coincident =
+        r.anchor?.source &&
+        Math.hypot(r.center[0] - r.anchor.point[0], r.center[1] - r.anchor.point[1]) < 0.00018
+      if ((!coincident || gate || hidden.has('anchor')) && !hidden.has(gate ? 'pin' : 'reference'))
         pins.push({
           name: gate ? 'Verified entrance' : 'Area Reference',
           type: compact ? 'main' : gate ? 'gate' : 'crosshair',
@@ -159,7 +168,7 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
           status: rings.areas[0] < 50 ? 'Tight match' : undefined,
         })
     }
-    if (r.status === 'RESOLVED' || noArea) {
+    if (r.status === 'RESOLVED') {
       if (r.route.length > 1) {
         bounds.push(...r.route)
         if (!compact)
@@ -173,18 +182,19 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
           delay: 0,
         })
         if (!noArea && !hidden.has('route'))
-          r.waypoints.forEach((node, i) =>
+          r.waypoints.forEach((node, i) => {
+            if (r.anchor?.source && String(node.point) === String(r.anchor.point)) return
             pins.push({
               name: node.name,
               type: 'number',
               text: String(i + 1),
               position: node.point,
-              anchor: i === 0 ? r.anchor : undefined,
+              anchor: i === 0 && !r.anchor?.source ? r.anchor : undefined,
               index: i,
-            }),
-          )
+            })
+          })
       }
-      if (!compact && r.anchor && (noArea || hidden.has('route'))) landmark(r.anchor)
+      if (!compact && r.anchor && !r.anchor.source && hidden.has('route')) landmark(r.anchor)
     }
     if (r.status === 'NEEDS_CLARIFICATION' && 'clarification' in r) {
       r.clarification?.candidates.forEach((c, i) => {
@@ -220,7 +230,7 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
           })
       })
     }
-    if (r.status !== 'TEMPORARILY_UNAVAILABLE')
+    if (r.status === 'RESOLVED')
       r.exclusions.forEach((area) => {
         bounds.push(...area.coordinates[0])
         description.push('Hard exclusion applies')
@@ -234,10 +244,9 @@ export function makeScene(props: MapProps, zone: Zone, hidden: Set<LayerKey>, da
           delay: noArea ? 0 : 600,
         })
       })
-    if (r.reason_code === 'OUT_OF_COVERAGE') bounds.push(...zone.boundary.coordinates[0])
-    if (bounds.length === 0) bounds.push(r.center)
+    if (!bounds.length && r.center) bounds.push(r.center)
   } else {
-    if (!cells && !proposal && mode !== 'pick') zone.anchors.forEach(landmark)
+    if (!cells && !proposal && mode !== 'pick') zone.anchors.filter((a) => !a.source).forEach(landmark)
     if (cells && !proposal) {
       const max = Math.max(...cells.map((c) => c.demand), 1)
       cells.forEach((c) => {

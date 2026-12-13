@@ -240,8 +240,16 @@
   position: relative;
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   margin-bottom: 12px;
+}
+.route-nodes[data-count='1']:before {
+  display: none;
+}
+.route-nodes[data-count='2']:before {
+  left: 25%;
+  right: 25%;
 }
 .route-nodes:before {
   position: absolute;

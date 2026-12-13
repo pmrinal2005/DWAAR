@@ -1,0 +1,7 @@
+backend
+tests
+test-results
+node_modules
+dist
+.github
+.env*

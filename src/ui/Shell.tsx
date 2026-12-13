@@ -10,7 +10,6 @@ import {
   FlaskConical,
   GitBranch,
   LayoutDashboard,
-  LogIn,
   LogOut,
   MapPin,
   MapPinned,
@@ -95,7 +94,7 @@ function PageNav({ pills = false }: { pills?: boolean }) {
   )
 }
 export function SetupItems() {
-  const { open, user } = useApp(),
+  const { open } = useApp(),
     sponsor = useRepo('sponsors')
   const live = sponsor.source === 'Live' && sponsor.data?.every((s) => s.state === 'Live')
   return (
@@ -124,12 +123,12 @@ export function SetupItems() {
       </button>
       <button
         className="nav-item"
-        title={user ? 'Log out' : 'Sign in'}
-        aria-label={user ? 'Log out' : 'Sign in'}
-        onClick={() => open(user ? 'logout' : 'signIn')}
+        title={'Reset session'}
+        aria-label={'Reset session'}
+        onClick={() => open('logout')}
       >
-        {user ? <LogOut /> : <LogIn />}
-        <span>{t(user ? 'Log out' : 'Sign in')}</span>
+        <LogOut />
+        <span>{t('Reset session')}</span>
       </button>
     </div>
   )
@@ -367,9 +366,9 @@ export function AccountList() {
         <Settings />
         {t('Settings')}
       </button>
-      <button className="menu-row" onClick={() => open(user ? 'logout' : 'signIn')}>
-        {user ? <LogOut /> : <LogIn />}
-        {t(user ? 'Log out' : 'Sign in')}
+      <button className="menu-row" onClick={() => open('logout')}>
+        <LogOut />
+        {t('Reset session')}
       </button>
     </div>
   )
@@ -502,7 +501,14 @@ function TopBar({ pills }: { pills: boolean }) {
           <Search size={19} />
           <span>{t('Search anything...')}</span>
           <kbd>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
               <path d="M5 5H3a2 2 0 1 1 2-2v10a2 2 0 1 1-2-2h10a2 2 0 1 1-2 2V3a2 2 0 1 1 2 2Z" />
             </svg>
             K
@@ -524,7 +530,7 @@ function TopBar({ pills }: { pills: boolean }) {
           <>
             {user ? <Avatar name={user.name} index={1} /> : <UserRound />}
             <span className="user-name">
-              {user?.name || 'Sign in'}
+              {user?.name || 'Session'}
               {user && <small>{user.role}</small>}
             </span>
             <ChevronDown size={15} />
@@ -547,7 +553,10 @@ export function MobileTabs({ hidden = false }: { hidden?: boolean }) {
           {t(short)}
         </Link>
       ))}
-      <button aria-current={path === '/' || modal === 'more' ? 'page' : undefined} onClick={() => open('more')}>
+      <button
+        aria-current={path === '/' || modal === 'more' ? 'page' : undefined}
+        onClick={() => open('more')}
+      >
         <Ellipsis />
         {t('More')}
       </button>

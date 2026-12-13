@@ -15,7 +15,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import { useDetail, useRepo } from '../data/client'
+import { send, useDetail, useRepo } from '../data/client'
 import {
   type Card,
   type Exact,
@@ -24,6 +24,7 @@ import {
   type Source,
   validate,
   fuzzySchema,
+  responseSchemas,
 } from '../data/contracts'
 import { useInstall, useSaved, type Saved } from '../data/offline'
 import { DigipinBlock, EntranceVehiclePair } from '../ui/Handoff'
@@ -47,14 +48,77 @@ import { AudioStepPlayer, Correction, LeakAudit, SaveButton, ShareSheet } from '
 import { Schematic, downloadCard } from '../ui/Schematic'
 import { go, param, useApp } from '../ui/context'
 import { t } from '../ui/messages'
-import { formatDate, reduced, ttl, useNow } from '../utils/browser'
+import { errorText, formatDate, reduced, ttl, useNow } from '../utils/browser'
+
+function RiderConfirmation({ card }: { card: Exact }) {
+  const [status, change] = useState<'idle' | 'sending' | 'saved'>('idle')
+  const [error, fail] = useState('')
+  async function confirm() {
+    change('sending')
+    fail('')
+    try {
+      if (!navigator.geolocation) throw Error('Location is unavailable on this device.')
+      const { coords } = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          () => reject(Error('Location permission or a position is required.')),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+        ),
+      )
+      const path = 'observations' + (card.cap ? '?cap=' + encodeURIComponent(card.cap) : '')
+      await send(
+        'observations',
+        path,
+        {
+          card_id: card.id,
+          point: [coords.longitude, coords.latitude],
+          gnss_accuracy_m: coords.accuracy,
+          provenance: 'rider_gnss',
+        },
+        responseSchemas.ack,
+        () => null,
+        'Live',
+      )
+      change('saved')
+    } catch (e) {
+      change('idle')
+      fail(errorText(e))
+    }
+  }
+  return (
+    <div className="stack !gap-2">
+      <small>
+        {status === 'saved'
+          ? 'Rider confirmation saved privately.'
+          : 'Optional: share your current location and accuracy privately. This does not edit the public map.'}
+      </small>
+      {status !== 'saved' && (
+        <button className="btn outline" disabled={status === 'sending'} onClick={confirm}>
+          <MapPinned size={16} />{' '}
+          {status === 'sending' ? 'Confirming location...' : 'Confirm handoff location'}
+        </button>
+      )}
+      {error && <small role="alert">{error}</small>}
+    </div>
+  )
+}
 
 const LiveMap = lazy(() => import('../map/MapView'))
 const toSection = (section: string) =>
   document
     .getElementById(section)
     ?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth', block: 'start' })
-function Preview({ card, fuzzy, saved, source }: { card: Card; fuzzy?: Fuzzy; saved?: Saved; source: Source }) {
+function Preview({
+  card,
+  fuzzy,
+  saved,
+  source,
+}: {
+  card: Card
+  fuzzy?: Fuzzy
+  saved?: Saved
+  source: Source
+}) {
   const devices = [
     { label: 'Exact', item: card.tier === 'Exact' ? card : undefined },
     { label: 'Fuzzy', item: fuzzy },
@@ -130,7 +194,11 @@ function Studio({
   const a = useApp(),
     { online, mobile, params } = a,
     install = useInstall()
-  const variants = useDetail('cards', initial.tier === 'Exact' ? initial.fuzzy_id : undefined)
+  const variants = useDetail(
+    'cards',
+    initial.tier === 'Exact' ? initial.fuzzy_id : undefined,
+    initial.tier === 'Exact' ? initial.fuzzy_cap : undefined,
+  )
   const [steps, setSteps] = useState<Exact['steps']>(),
     [generating, setBusy] = useState(false)
   const card: Card = initial.tier === 'Exact' && steps && online ? { ...initial, steps } : initial
@@ -166,6 +234,7 @@ function Studio({
           <IconButton
             className="box"
             label={t('Save for Offline')}
+            disabled={card.tier !== 'Exact'}
             icon={saved ? Check : CloudDownload}
             onClick={() => toSection('save')}
           />
@@ -283,6 +352,7 @@ function Studio({
                     }}
                   />
                   <DigipinBlock item={card} />
+                  {online && source === 'Live' && <RiderConfirmation card={card} />}
                 </div>
               </Panel>
             </>
@@ -307,7 +377,9 @@ function Studio({
         </div>
         {!mobile && <Preview card={card} fuzzy={fuzzy} saved={saved} source={source} />}
       </div>
-      {variants.error && card.tier === 'Exact' && <ErrorState error={variants.error} retry={variants.retry} />}
+      {variants.error && card.tier === 'Exact' && (
+        <ErrorState error={variants.error} retry={variants.retry} />
+      )}
       {((panel === 'share' && online) || panel === 'qr') && (
         <ShareSheet card={card} fuzzy={fuzzy} source={source} close={close} offlineQR={panel === 'qr'} />
       )}
@@ -358,7 +430,8 @@ export default function DropCard() {
   const newer =
     online && pinned && card && pinned.version < card.version && offlineViewed.current ? card : undefined
   if (newer) card = pinned
-  const source = !online || newer ? saved?.source || 'Unavailable' : q.source
+  const source =
+    !online || newer ? (saved?.source === 'Live' ? 'Saved copy' : saved?.source || 'Unavailable') : q.source
   if (online ? q.loading : !all)
     return (
       <div className="page">

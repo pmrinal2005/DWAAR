@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: patamesh-rourkela
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /v1/health
+    envVars:
+      - key: SUPABASE_DB_URL_APP
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: SESSION_HMAC_SECRET
+        generateValue: true
+      - key: CAPABILITY_HMAC_SECRET
+        generateValue: true
+      - key: REVIEW_TOKEN_HMAC_SECRET
+        generateValue: true
+      - key: TEAMSKI_MCP_SECRET
+        generateValue: true
+      - key: PRUNE_BASE_URL
+        value: https://api.withprune.com/v1

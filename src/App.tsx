@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { WifiOff } from 'lucide-react'
-import { checkSources, config, send, startData, useRepo, useSources } from './data/client'
-import { responseSchemas, type Identity } from './data/contracts'
+import { resetSession, startData, useRepo, useSources } from './data/client'
+import { type Identity } from './data/contracts'
 import {
   ShellContext,
   go,
@@ -16,7 +16,7 @@ import {
 import { applyLanguage } from './ui/messages'
 import AppShell, { Toast } from './ui/Shell'
 import { Overlays } from './ui/Overlays'
-import { Empty, Link, Skeleton } from './ui/base'
+import { Empty, Link, ModalView, Skeleton } from './ui/base'
 import { errorText, useMedia, useOnline, usePreference } from './utils/browser'
 
 const Overview = lazy(() => import('./pages/Overview'))
@@ -32,7 +32,11 @@ startData()
 function Route({ path, online }: Pick<ShellState, 'path' | 'online'>) {
   if (!online && !/^\/c(\/|$)/.test(path))
     return (
-      <Empty icon={WifiOff} title="This dashboard needs a connection" text="Reconnect to see current results.">
+      <Empty
+        icon={WifiOff}
+        title="This dashboard needs a connection"
+        text="Reconnect to see current results."
+      >
         <Link href="/c" className="btn primary">
           Open saved cards
         </Link>
@@ -42,6 +46,22 @@ function Route({ path, online }: Pick<ShellState, 'path' | 'online'>) {
   if (path === '/speak') return <Speak />
   if (path === '/c') return <Cards />
   if (path.startsWith('/c/')) return <DropCard key={path} />
+  if (path === '/hub' && new URLSearchParams(location.search).has('proposal')) {
+    const id = new URLSearchParams(location.search).get('proposal') ?? ''
+    return (
+      <>
+        <Hub />
+        <ModalView
+          drawer
+          className="review-drawer"
+          title="Proposal review"
+          onClose={() => go('/hub?tab=Proposals&id=' + encodeURIComponent(id), {}, true)}
+        >
+          <Approval key={location.search} />
+        </ModalView>
+      </>
+    )
+  }
   if (path === '/hub') return <Hub />
   if (path.startsWith('/hub/approve/')) return <Approval key={path} />
   if (path === '/trust') return <Trust />
@@ -62,21 +82,36 @@ export default function App() {
     [layout, setLayout] = usePreference('layout', 'Sidebar')
   const [zoneName, setZone] = usePreference('zone', ''),
     [role, setRole] = usePreference<Identity['role'] | null>('role', null)
-  const [logout, setLogout] = usePreference('logout', false)
   const [showDemo, setShowDemo] = useState(true),
     [modal, open] = useState<Modal>(),
     [start, setStart] = useState<DraftStart>({})
   const [notice, setNotice] = useState<Notice>()
   const graph = useRepo('graph'),
     sources = useSources()
-  const zones = graph.data?.coverage_zones,
+  const anchors = useRepo('observations')
+  const zones = useMemo(
+      () =>
+        graph.data?.coverage_zones?.map((z) =>
+          graph.source === 'Live'
+            ? { ...z, labels: [], anchors: anchors.source === 'Live' ? (anchors.data ?? []) : [] }
+            : z,
+        ),
+      [graph, anchors],
+    ),
     zone = zones?.find((z) => z.name === zoneName) || zones?.[0]
+  const speech = useRepo('speech'),
+    sponsors = useRepo('sponsors')
+  const live = sources.filter(
+    (q) =>
+      q.source === 'Live' &&
+      (q.key !== 'speech' || speech.data?.configured) &&
+      (q.key !== 'sponsors' || sponsors.data?.every((s) => s.state === 'Live')),
+  )
   const demo = graph.source === 'Demo data',
-    rollup = `${sources.filter((q) => q.source === 'Live').length}/${sources.length} live`
-  const user =
-    graph.data?.user && !(demo && logout)
-      ? { ...graph.data.user, role: demo && role ? role : graph.data.user.role }
-      : undefined
+    rollup = `${live.length}/${sources.length} live`
+  const user = graph.data?.user
+    ? { ...graph.data.user, role: demo && role ? role : graph.data.user.role }
+    : undefined
   document.documentElement.dataset.theme = theme
   const [, rerender] = useState(0)
   useEffect(() => {
@@ -133,26 +168,10 @@ export default function App() {
       open(undefined)
       notify('Demo role: ' + r)
     },
-    signIn: () => {
-      if (demo) {
-        setLogout(false)
-        open(undefined)
-      } else if (config.signInUrl) {
-        const url = new URL(config.signInUrl, location.origin)
-        url.searchParams.set('return_to', location.pathname + location.search)
-        location.assign(url)
-      }
-    },
     signOut: async () => {
       try {
-        if (demo) setLogout(true)
-        else {
-          await send('graph', 'auth/logout', {}, responseSchemas.ack, () => null)
-          await checkSources()
-        }
-        sessionStorage.removeItem('pm-consent')
-        open(undefined)
-        notify('Logged out')
+        await resetSession(demo)
+        location.replace('/')
       } catch (e) {
         notify({ text: errorText(e), type: 'error' })
       }

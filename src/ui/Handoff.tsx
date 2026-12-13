@@ -27,7 +27,7 @@ export const verified = (r: Handoff) =>
     r.entrance.point
   )
 export const codeLabel = (r: Handoff) =>
-  verified(r) ? 'Gate DIGIPIN' : 'Area Reference (not a verified gate pin)'
+  verified(r) ? 'Verified Gate Pin' : 'Area Reference (not a verified gate pin)'
 export function DigipinBlock({ item: r }: { item: Handoff }) {
   const gate = verified(r),
     Icon = gate ? MapPinCheck : Crosshair,

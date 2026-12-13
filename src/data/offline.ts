@@ -26,7 +26,7 @@ export function useInstall() {
       }
     : undefined
 }
-const support = 'serviceWorker' in navigator && window.isSecureContext
+const support = import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext
 const ready = support
   ? navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
@@ -58,17 +58,7 @@ async function message(request: object, onProgress?: (p: number) => void) {
       if (data.error) reject(Error(data.error))
       else resolve(data)
     }
-    const modules = performance
-      .getEntriesByType('resource')
-      .map((entry) => entry.name)
-      .filter(
-        (url) =>
-          url.startsWith(location.origin + '/') &&
-          /^\/(src\/|@vite\/|@react-refresh|node_modules\/vite\/dist\/client\/|node_modules\/\.vite\/deps\/|modules\/)/.test(
-            new URL(url).pathname,
-          ),
-      )
-    worker.postMessage({ ...request, modules }, [channel.port2])
+    worker.postMessage(request, [channel.port2])
   })
 }
 export async function saveOffline(
@@ -77,6 +67,7 @@ export async function saveOffline(
   svg: string,
   onProgress: (value: number) => void,
 ) {
+  if (card.tier !== 'Exact') throw Error('Fuzzy cards cannot be saved offline')
   const response = await message({ type: 'save', card, source, svg }, onProgress)
   if (response.saved?.card.id !== card.id) throw Error('Service Worker could not verify the saved copy.')
   window.dispatchEvent(new Event('saved-cards'))

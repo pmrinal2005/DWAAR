@@ -52,7 +52,13 @@ export function DuplicateList({ items, locate }: { items: Duplicate[]; locate?: 
     <div className="duplicates stack !gap-2">
       <h4>{t('Duplicate check')}</h4>
       {items.map((d, i) => (
-        <button key={i} className="between" onClick={() => locate?.(d.point)} disabled={!locate} type="button">
+        <button
+          key={i}
+          className="between"
+          onClick={() => locate?.(d.point)}
+          disabled={!locate}
+          type="button"
+        >
           <span lang={langOf(d.name)}>{d.name}</span>
           <span className="row">
             <small>{d.distance} m</small>
@@ -163,7 +169,11 @@ function GapRow({
                 <h4>{t('Evidence readiness')}</h4>
                 <Provenance source={source} />
               </div>
-              <progress max={3} value={steps.filter((s) => s[1]).length} aria-label={t('Evidence readiness')} />
+              <progress
+                max={3}
+                value={steps.filter((s) => s[1]).length}
+                aria-label={t('Evidence readiness')}
+              />
               <div className="between">
                 {steps.map(([label, done]) => {
                   const Icon = done ? CheckCircle2 : Circle
@@ -216,6 +226,9 @@ function GapRow({
     </article>
   )
 }
+const reviewUrl = (p: Proposal, source: Source) =>
+  source === 'Live' ? `/hub?proposal=${p.id}&hash=${encodeURIComponent(p.hash)}` : '/hub/approve/' + p.id
+
 function ProposalRow({
   p,
   source,
@@ -250,8 +263,8 @@ function ProposalRow({
           </small>
         </span>
       </button>
-      <Link className={'btn small w-full ' + (selected ? 'black' : 'outline')} href={'/hub/approve/' + p.id}>
-        {t('Open approval page')}
+      <Link className={'btn small w-full ' + (selected ? 'black' : 'outline')} href={reviewUrl(p, source)}>
+        {source === 'Live' ? 'Review proposal' : t('Open approval page')}
         <ArrowUpRight />
       </Link>
     </article>
@@ -318,8 +331,8 @@ function InfoBar({
           ))}
         </dl>
         {proposal ? (
-          <Link className="btn black" href={'/hub/approve/' + proposal.id}>
-            {t('Open approval page')} <ArrowUpRight />
+          <Link className="btn black" href={reviewUrl(proposal, source)}>
+            {source === 'Live' ? 'Review proposal' : t('Open approval page')} <ArrowUpRight />
           </Link>
         ) : (
           <button className="btn black" onClick={() => draft({ gap, source })}>

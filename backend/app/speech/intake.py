@@ -75,7 +75,7 @@ async def inspect(raw, mime):
 async def config(db: DB):
     return {
         "configured": bool(db.cfg.stt and shutil.which("ffmpeg")),
-        "provider": "OpenAI Whisper (cloud)",
+        "provider": "Groq Whisper (cloud)",
         "max_seconds": 25,
         "max_bytes": MAX_BYTES,
         "mime_types": list(MIMES),
@@ -94,10 +94,10 @@ async def transcribe(request: Request, db: DB):
             if not db.cfg.stt:
                 raise HTTPException(503, "STT_OUTAGE")
             response = await db.state.http.post(
-                "https://api.openai.com/v1/audio/transcriptions",
+                "https://api.groq.com/openai/v1/audio/transcriptions",
                 headers={"Authorization": "Bearer " + db.cfg.stt},
                 files={"file": ("clip." + MIMES[mime], raw, mime)},
-                data={"model": "whisper-1", "response_format": "verbose_json"},
+                data={"model": "whisper-large-v3-turbo", "response_format": "verbose_json"},
                 timeout=7.8,
             )
             response.raise_for_status()
